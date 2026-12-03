@@ -1,0 +1,35 @@
+# Python & local env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.fastembed_cache/
+.DS_Store
+
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+# Planning, AI agent & local tooling files
+PLAN.md
+CLAUDE.md
+GEMINI.md
+.claude/
+.gemini/
+.taste-skill/
+web/.taste-skill/
+web/names.json
+
+# Unused kit demos & stock packs
+web/assets/photos/
+web/assets/objects/
+web/assets/scenes/
+web/assets/components/
+web/assets/icons/demo/
+web/assets/icons/demo.html
+web/assets/layout/img/
+web/assets/layout/hero-*.html
+web/assets/moments/_demo/
+web/assets/ui/_lab/
+web/assets/starter.html

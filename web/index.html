@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sage" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Velltrace: document Q&amp;A with verified citations</title>
+<meta name="description" content="Upload internal PDF, Markdown and text files and query them with Qdrant hybrid search, cross-encoder reranking and deterministic quote checks.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Velltrace: document Q&amp;A with verified citations">
+<meta property="og:description" content="Upload internal PDF, Markdown and text files and query them with Qdrant hybrid search, cross-encoder reranking and deterministic quote checks.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#eef0f3">
+<!-- <link rel="canonical" href="https://velltrace.example/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #eef0f3; --p-surface: #e2e5ea; --p-ink: #0b0c0e; --p-muted: #5d6470;
+  --p-accent: #1f2de6; --p-accent-ink: #ffffff; --p-action: #1f2de6; --p-action-ink: #ffffff;
+  --p-inv-bg: #0b0c0e; --p-inv-surface: #17181a; --p-inv-ink: #eef0f3; --p-inv-muted: #8e8f92;
+  --p-inv-accent: #eef0f3; --p-inv-accent-ink: #0b0c0e; --p-inv-action: #eef0f3; --p-inv-action-ink: #0b0c0e;
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-text: "Outfit", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/chat/fragment.css">
+<link rel="stylesheet" href="assets/ui/files/fragment.css">
+<link rel="stylesheet" href="assets/ui/code/fragment.css">
+<link rel="stylesheet" href="assets/ui/search/fragment.css">
+<link rel="stylesheet" href="assets/ui/toggles/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/liquid-type/moment.js">
+<style>
+  /* Keep CSS grounds locked to system.css one-screen rhythm at all viewports */
+  main > section.section:is(.bg-mist, .bg-dots) {
+    --g-screen: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-content: stretch;
+    padding: var(--padt) 0 calc(var(--padb) + var(--bar));
+  }
+  main > section.section:is(.bg-mist, .bg-dots) > .wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+  }
+  main > section.section:is(.bg-mist, .bg-dots):last-of-type {
+    padding-bottom: calc(var(--padb) + var(--bar)) !important;
+  }
+  #pipeline > .wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #pipeline .group {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Hero right visual: live gradient-mesh effect holding the verified chat fragment */
+  .hero--split .hero__media.hero-visual-fx {
+    background: #cdd6c6;
+  }
+
+  /* Section 2: interactive app-frame workspace (sections-library.md app-frame recipe) */
+  #workspace > .wrap > .app.ui.ui-panel {
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 440px;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    margin-top: var(--s-6);
+    background: var(--u-bg);
+    border: 1px solid var(--u-border);
+    border-radius: var(--u-r);
+    box-shadow: var(--u-shadow);
+    overflow: hidden;
+  }
+  .app > .app__pane {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .app > .app__pane + .app__pane {
+    border-left: 1px solid var(--u-line);
+  }
+  .rag-bar {
+    flex: 0 0 auto;
+    min-height: 56px;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--u-line);
+    background: var(--u-bg);
+  }
+  .rag-bar__title {
+    font: 500 14px/1.3 var(--font-text);
+    color: var(--p-ink);
+    white-space: nowrap;
+  }
+  .rag-bar__meta {
+    font: 400 13px/1.3 var(--font-mono);
+    color: var(--p-ink);
+    white-space: nowrap;
+  }
+  .rag-bar .ui-spacer { flex: 1 1 auto; }
+  .rag-status {
+    margin: 0;
+    padding: 10px 16px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--p-ink);
+    border-bottom: 1px solid var(--u-line);
+    background: var(--p-bg);
+  }
+  .rag-status[data-state="ok"] { color: #0e4f2e; }
+  .rag-status[data-state="err"] { color: #7f1d1d; }
+  #rag-drop-zone.is-drag {
+    outline: 2px dashed var(--p-accent);
+    outline-offset: -4px;
+  }
+  .rag-doc-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .rag-doc-list {
+    list-style: none;
+    margin: 0;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .rag-doc-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--u-line);
+    background: var(--u-bg);
+  }
+  .rag-doc-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rag-doc-name {
+    font: 500 14px/1.3 var(--font-text);
+    color: var(--p-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rag-doc-sub {
+    font: 400 13px/1.3 var(--font-mono);
+    color: var(--p-ink);
+  }
+  .rag-doc-st {
+    font: 500 12px/1.2 var(--font-mono);
+    padding: 3px 8px;
+    border-radius: var(--r-sm);
+    background: #dff3e8;
+    color: #0e4f2e;
+    white-space: nowrap;
+  }
+  .rag-del-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--p-ink);
+    font: 500 18px/1 var(--font-text);
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  .rag-del-btn:hover { background: var(--p-surface); }
+  .rag-empty {
+    padding: 16px 8px;
+    color: var(--p-ink);
+    font-size: 14px;
+  }
+
+  /* Interactive query pane inside app-frame */
+  .rag-pane-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .rag-key-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--u-line);
+    border-radius: var(--r-sm);
+    background: var(--p-surface);
+  }
+  .rag-key-row label { font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .rag-key-row input {
+    flex: 1 1 auto;
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid var(--u-border);
+    border-radius: var(--r-sm);
+    background: #ffffff;
+    color: var(--p-ink);
+    font: 400 14px/1.4 var(--font-mono);
+  }
+  .rag-search-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: end;
+  }
+  .rag-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .rag-field label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--p-ink);
+  }
+  .rag-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--u-border);
+    border-radius: var(--r-sm);
+    background: #ffffff;
+    color: var(--p-ink);
+    font: 400 16px/1.4 var(--font-text);
+  }
+  .rag-select {
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--u-border);
+    border-radius: var(--r-sm);
+    background: #ffffff;
+    color: var(--p-ink);
+    font: 500 13px/1 var(--font-mono);
+  }
+  .rag-result {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+  }
+  .rag-badge {
+    margin: 0;
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: var(--r-sm);
+    font: 500 13px/1.3 var(--font-mono);
+    background: var(--p-surface);
+    color: var(--p-ink);
+  }
+  .rag-badge[data-state="verified"] {
+    background: #dff3e8;
+    color: #0e4f2e;
+  }
+  .rag-badge[data-state="refused"] {
+    background: #fae2e2;
+    color: #7f1d1d;
+  }
+  .rag-answer {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--p-ink);
+    max-width: 62ch;
+  }
+  .rag-marker {
+    display: inline-block;
+    padding: 0 5px;
+    margin: 0 2px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--p-accent) 12%, transparent);
+    color: var(--p-accent);
+    font: 500 13px/1.4 var(--font-mono);
+  }
+  .rag-cites {
+    display: grid;
+    gap: 10px;
+  }
+  .rag-cite {
+    padding: 12px 14px;
+    border: 1px solid var(--u-line);
+    border-left: 3px solid var(--p-accent);
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--p-bg) 55%, #ffffff);
+    display: grid;
+    gap: 6px;
+  }
+  .rag-cite__head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: 500 13px/1.3 var(--font-mono);
+    color: var(--p-ink);
+  }
+  .rag-cite__quote {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--p-ink);
+  }
+  .rag-no-cites {
+    margin: 0;
+    font-size: 14px;
+    color: var(--p-ink);
+  }
+
+  /* Pipeline 2x2 panel heights */
+  #pipeline .panel { --p-h: 290px; }
+
+  /* Statement section with dealt liquid-type moment (h2 stays <= h1) */
+  .statement-moment {
+    margin-bottom: var(--s-6);
+  }
+  #statement h2.mo-lt__type {
+    font-size: clamp(32px, 4.4vw, 64px);
+    line-height: 1.06;
+    max-width: 22ch;
+  }
+  #statement .statement-code {
+    margin-top: 0;
+    width: 100%;
+  }
+  #statement .ui-code {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* FAQ stack diagram panel */
+  .faq-diagram-panel {
+    --p-h: 280px;
+    margin-top: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--p-surface);
+  }
+
+  /* Keep Instrument Sans ascenders clear inside close--word */
+  .close--word .close__word {
+    font-size: clamp(52px, 12.5vw, 180px);
+    line-height: 1.06;
+    overflow: visible;
+  }
+
+  /* Responsive app-frame, panels and phone rhythm */
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    #workspace > .wrap > .app.ui.ui-panel { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #workspace > .wrap > .app.ui.ui-panel { flex: 1 1 auto; min-height: 640px; }
+  }
+  @media (max-width: 1023px) {
+    #workspace > .wrap > .app.ui.ui-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 260px; }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+    #pipeline .panel { --p-h: 240px; }
+    .faq-diagram-panel { --p-h: 220px; }
+  }
+  @media (max-width: 639px) {
+    main > section.section:is(.bg-mist, .bg-dots) {
+      --g-screen: calc(var(--hm, var(--h, 1)) * 100lvh);
+      display: grid;
+    }
+    main > section.section:is(.bg-mist, .bg-dots) > .wrap {
+      height: 100%;
+    }
+    .rag-bar__meta { display: none; }
+    .rag-doc-st { display: none; }
+    .rag-search-bar { grid-template-columns: minmax(0, 1fr); }
+    #workspace > .wrap > .app.ui.ui-panel {
+      flex: 1 1 auto;
+      min-height: 1260px;
+      height: auto;
+      overflow: visible;
+    }
+    .app > .app__pane,
+    .app > .app__pane--list {
+      max-height: none;
+      overflow: visible;
+    }
+    .rag-doc-scroll,
+    .rag-pane-body {
+      overflow: visible;
+    }
+    #pipeline .panel { --p-h: 176px; }
+    #pipeline .stage { --fade-h: 40px; }
+    .statement-moment { margin-bottom: var(--s-4); }
+    #statement .rows > li { padding-block: var(--s-2); min-height: 36px; }
+    .faq-diagram-panel { --p-h: 360px; }
+    #faq .faq { display: grid; gap: var(--s-4); }
+    #faq .faq__item { padding-block: 26px; }
+    .close--word .close__word { font-size: clamp(46px, 16vw, 82px); }
+  }
+</style>
+</head>
+<body>
+<!-- type: software
+     deal: hero split, palette cool-grey-cobalt, type outfit (2nd dealt pairing; instrument failed hero-lines at 45 chars), radius sharp, nav nav-centre, footer footer-statement, close close-word, rhythm space, buttons arrow, mark ring, ground sage, effect gradient-mesh (hero), card ground painterly-landscape, grounds workspace=bg-mist faq=bg-dots
+     moments: liquid-type in #statement -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>Velltrace</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="#workspace">Workspace <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Live app</p>
+              <a href="#workspace">Document upload<span>PDF, Markdown and TXT files</span></a>
+              <a href="#workspace">Grounded search<span>Verified quotes and pages</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Retrieval</p>
+              <a href="#pipeline">Hybrid index<span>Dense vectors and BM25</span></a>
+              <a href="#statement">Quote rules<span>Deterministic source match</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#pipeline">Pipeline</a></div>
+      <div class="nav__item"><a class="nav__link" href="#statement">Rules</a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#workspace">Find answers</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-text grid hero__grid">
+        <div class="hero__text span-5">
+          <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>PDF, Markdown and TXT up to 20&nbsp;MB</p>
+          <h1 id="hero-h">Document Q&amp;A for internal teams</h1>
+          <p class="hero__lead">Upload handbooks, policies and runbooks. Velltrace searches dense and BM25 indexes in Qdrant and checks every quote against its source page.</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="#workspace">Find answers<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+            <a class="btn btn--secondary" href="#pipeline">See pipeline stages</a>
+          </div>
+        </div>
+        <div class="hero__media hero-visual-fx span-6 start-7" data-fx="gradient-mesh" data-fx-seed="42" data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","accent":"#6c8e63"}'>
+          <div class="stage stage--fade-b">
+            <div class="at-rise fit to-edge" style="--fit-max: 420px; --ax: max(24px, 50% - 210px); --ay: 48px; --ay-sm: 16px" data-ui-still>
+              <div class="ui ui-panel ui-chat" data-ui="chat" role="img" aria-label="Verified answer from handbook.pdf page 2">
+                <div class="ui-head"><span class="ui-agent" aria-hidden="true"></span><div class="ui-title">Velltrace</div><span class="ui-chat__online">Verified</span><span class="ui-spacer"></span></div>
+                <div class="ui-chat__body">
+                  <div class="ui-chat__day">Hybrid RRF · MiniLM 10.09</div>
+                  <div class="ui-msg ui-msg--me" data-chat-q><span class="ui-msg__text">What is the daily travel meal limit?</span></div>
+                  <div class="ui-msg ui-msg--bot" data-chat-a>
+                    <span class="ui-agent ui-msg__av" aria-hidden="true"></span>
+                    <span class="ui-msg__col">
+                      <span class="ui-chat__typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                      <span class="ui-chat__answer">Employees may expense up to <b>75 USD per day</b> for meals during approved business travel.</span>
+                      <span class="ui-chat__srcs"><span class="ui-chat__src"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>handbook.pdf · p. 2</span></span>
+                    </span>
+                  </div>
+                  <div class="ui-msg ui-msg--me"><span class="ui-msg__text">What triggers database failover?</span></div>
+                  <div class="ui-msg ui-msg--bot">
+                    <span class="ui-agent ui-msg__av" aria-hidden="true"></span>
+                    <span class="ui-msg__col">
+                      <span class="ui-chat__answer">Trigger runbook code <b>XRT-4091-OMEGA</b> within 15 minutes and notify the on-call SRE lead.</span>
+                      <span class="ui-chat__srcs"><span class="ui-chat__src"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>runbook.md · BM25</span></span>
+                    </span>
+                  </div>
+                </div>
+                <div class="ui-chat__input"><span class="ui-chat__ph">Ask your internal documents</span><span class="ui-chat__send" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section bg-mist" id="workspace" style="--hm: 2" aria-labelledby="workspace-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5">
+          <h2 id="workspace-h">Search your documents now</h2>
+        </div>
+        <div class="span-6 start-7">
+          <p class="t-lead">Add PDF, Markdown or TXT files on the left, then enter a question on the right for a grounded answer with checked quotes.</p>
+        </div>
+      </div>
+
+      <div class="ui ui-panel app fill" data-visual="app">
+        <div class="app__pane app__pane--list" id="rag-drop-zone">
+          <div class="rag-bar">
+            <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="rag-bar__title">Indexed files</span>
+            <span class="ui-spacer"></span>
+            <span class="rag-bar__meta" id="rag-doc-count">2 files</span>
+            <button id="rag-upload-btn" class="btn btn--secondary" type="button">Add files</button>
+            <input id="rag-file-input" type="file" accept=".pdf,.md,.txt" multiple hidden>
+          </div>
+          <p id="rag-upload-status" class="rag-status" role="status">Drop PDF, Markdown or TXT files here (up to 20&nbsp;MB each).</p>
+          <div class="rag-doc-scroll">
+            <ul class="rag-doc-list" id="rag-doc-list">
+              <li class="rag-doc-item">
+                <span class="ui-avatar" data-tone="1">PD</span>
+                <span class="rag-doc-meta">
+                  <span class="rag-doc-name">handbook.pdf</span>
+                  <span class="rag-doc-sub">2 pages · 2 chunks</span>
+                </span>
+                <span class="rag-doc-st">Indexed</span>
+                <button class="rag-del-btn" type="button" data-del-source="handbook.pdf" aria-label="Remove handbook.pdf">&times;</button>
+              </li>
+              <li class="rag-doc-item">
+                <span class="ui-avatar" data-tone="2">MD</span>
+                <span class="rag-doc-meta">
+                  <span class="rag-doc-name">runbook.md</span>
+                  <span class="rag-doc-sub">1 chunk</span>
+                </span>
+                <span class="rag-doc-st">Indexed</span>
+                <button class="rag-del-btn" type="button" data-del-source="runbook.md" aria-label="Remove runbook.md">&times;</button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="app__pane app__pane--open">
+          <div class="rag-bar">
+            <span class="rag-bar__title">Qdrant hybrid search</span>
+            <span class="ui-spacer"></span>
+            <span class="rag-bar__meta">RRF top 30 · MiniLM top 5</span>
+          </div>
+          <div class="rag-pane-body">
+            <div class="rag-key-row" id="rag-key-row" hidden>
+              <label for="rag-api-key">API key</label>
+              <input id="rag-api-key" type="password" autocomplete="off">
+            </div>
+
+            <div class="rag-search-bar" role="search">
+              <div class="rag-field">
+                <label for="rag-question">Question</label>
+                <input id="rag-question" class="rag-input" type="text" value="How much can employees expense per day for meals during business travel?" autocomplete="off">
+              </div>
+              <div class="rag-field">
+                <label for="rag-topk">Top chunks</label>
+                <select id="rag-topk" class="rag-select">
+                  <option value="3">3 chunks</option>
+                  <option value="5" selected>5 chunks</option>
+                  <option value="8">8 chunks</option>
+                </select>
+              </div>
+              <button id="rag-ask-btn" class="btn btn--primary" type="button">Find answers</button>
+            </div>
+
+            <div class="rag-result" aria-live="polite">
+              <p id="rag-answer-status" class="rag-badge" data-state="verified">Verified · 1 source quote</p>
+              <p id="rag-answer-body" class="rag-answer">Employees may expense up to 75 USD per day for meals during approved business travel <span class="rag-marker">1</span>.</p>
+              <div id="rag-citations" class="rag-cites">
+                <div class="rag-cite">
+                  <div class="rag-cite__head"><span class="rag-marker">1</span><span class="rag-cite__src">handbook.pdf, page 2</span></div>
+                  <p class="rag-cite__quote">&ldquo;Travel Expenses: Employees may expense up to 75 USD per day for meals during approved business travel.&rdquo;</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="pipeline" aria-labelledby="pipeline-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="pipeline-h">Velltrace document pipeline. <span class="muted">Four stages from PDF upload to verified citations.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Splits PDF documents by page</h3>
+            <p>Packs paragraphs into 1,000-character chunks with 150-character overlap and page metadata.</p>
+            <div class="panel">
+              <div class="stage stage--fade-br">
+                <div class="at-corner wide" style="--w: 560px; --ax: 28px; --ay: 28px; --ay-sm: 16px" data-ui-loop>
+                  <div class="ui ui-files" data-ui="files" data-reading="Indexing {n} of {total}" role="img" aria-label="Uploaded PDF, Markdown and text documents indexed into chunks">
+                    <div class="ui-files__status"><span class="ui-dot"></span><span data-files-status>4 documents indexed</span></div>
+                    <ul class="ui-files__grid">
+                      <li class="ui-file is-done">
+                        <span class="ui-file__icon"><img data-icon="pdf" src="assets/icons/pdf.svg" alt="" width="24" height="24" loading="lazy"></span>
+                        <span class="ui-file__name">handbook.pdf</span>
+                        <span class="ui-file__kind">PDF · 2 pages</span>
+                        <span class="ui-file__bar"><i></i></span>
+                        <span class="ui-file__check"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                      </li>
+                      <li class="ui-file is-done">
+                        <span class="ui-file__icon"><img src="assets/ui/icons/md.svg" alt="" width="24" height="24" loading="lazy"></span>
+                        <span class="ui-file__name">runbook.md</span>
+                        <span class="ui-file__kind">Markdown</span>
+                        <span class="ui-file__bar"><i></i></span>
+                        <span class="ui-file__check"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                      </li>
+                      <li class="ui-file is-done">
+                        <span class="ui-file__icon"><img data-icon="pdf" src="assets/icons/pdf.svg" alt="" width="24" height="24" loading="lazy"></span>
+                        <span class="ui-file__name">travel-policy.pdf</span>
+                        <span class="ui-file__kind">PDF · 6 pages</span>
+                        <span class="ui-file__bar"><i></i></span>
+                        <span class="ui-file__check"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                      </li>
+                      <li class="ui-file is-done">
+                        <span class="ui-file__icon"><svg class="ui-file__glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.25 2.75h8L18.75 7.25v14H6.25z"/><path d="M14 2.75v4.75h4.75M9 12.5h6.5M9 15.5h6.5M9 18.5h4"/></svg></span>
+                        <span class="ui-file__name">oncall-notes.txt</span>
+                        <span class="ui-file__kind">Plain text</span>
+                        <span class="ui-file__bar"><i></i></span>
+                        <span class="ui-file__check"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Fuses 30 dense and 30 BM25 hits</h3>
+            <p>Combines semantic matches and exact product codes inside Qdrant with Reciprocal Rank Fusion.</p>
+            <div class="panel" data-fx="painterly-landscape" data-fx-seed="21" data-fx-palette='{"bg":"#a3b0b6","accent":"#c49a6c"}' data-fx-params='{"blur":1,"brush":0.35,"slope":0,"hillY":0.3,"horizon":0.62,"speed":0,"drift":0}'>
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max: 380px; --ax: max(24px, 50% - 190px); --ay: 36px; --ay-sm: 16px" data-ui-still>
+                  <div class="ui ui-panel ui-search" data-ui="search" role="img" aria-label="Hybrid search matching exact code XRT-4091-OMEGA in runbook.md">
+                    <div class="ui-search__field">
+                      <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+                      <span class="ui-search__q"><span data-search-q>XRT-4091-OMEGA</span><i class="ui-search__caret"></i></span>
+                      <kbd class="ui-search__kbd">BM25</kbd>
+                    </div>
+                    <div class="ui-search__group">RRF candidates</div>
+                    <ul class="ui-search__list" data-search-list>
+                      <li class="ui-search__row is-sel"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg></span><span class="ui-search__t"><b>runbook.md</b> · failover code</span><span class="ui-search__m">7.52</span></li>
+                      <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg></span><span class="ui-search__t"><b>handbook.pdf</b> · page 1</span><span class="ui-search__m">-8.14</span></li>
+                      <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg></span><span class="ui-search__t"><b>handbook.pdf</b> · page 2</span><span class="ui-search__m">-9.40</span></li>
+                    </ul>
+                    <div class="ui-search__foot"><span>30 dense + 30 BM25</span><span>MiniLM rerank</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="group" id="checks">
+        <div class="grid">
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Reranks top 5 document chunks</h3>
+            <p>Scores candidates locally and skips the language model whenever top score sits below zero.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max: 380px; --ax: max(24px, 50% - 190px); --ay: 28px; --ay-sm: 16px" data-ui-still>
+                  <div class="ui ui-panel ui-toggles" data-ui="toggles" role="img" aria-label="Active retrieval and verification gates">
+                    <div class="ui-head">
+                      <svg class="ui-icon ui-toggles__ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13 4v3.6c0 3-2.1 5.4-5 6.6-2.9-1.2-5-3.6-5-6.6V4z"/><path d="m5.8 8 1.6 1.6 3-3.2"/></svg>
+                      <div class="ui-title">Verification gates</div>
+                      <span class="ui-spacer"></span>
+                      <div class="ui-meta" data-tg-count>4 of 5 on</div>
+                    </div>
+                    <ul class="ui-toggles__list">
+                      <li class="ui-tg">
+                        <span class="ui-tg__text"><span class="ui-tg__label">Skip below MIN_SCORE</span><span class="ui-tg__sub">Off-topic queries refuse</span></span>
+                        <button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Skip below MIN_SCORE"><i></i></button>
+                      </li>
+                      <li class="ui-tg">
+                        <span class="ui-tg__text"><span class="ui-tg__label">Exact substring check</span><span class="ui-tg__sub">Normalized text and quotes</span></span>
+                        <button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Exact substring check"><i></i></button>
+                      </li>
+                      <li class="ui-tg">
+                        <span class="ui-tg__text"><span class="ui-tg__label">0.9 fuzzy fallback</span><span class="ui-tg__sub">SequenceMatcher check</span></span>
+                        <button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="0.9 fuzzy fallback"><i></i></button>
+                      </li>
+                      <li class="ui-tg">
+                        <span class="ui-tg__text"><span class="ui-tg__label">Strip bad markers</span><span class="ui-tg__sub">Drops unverified citation numbers</span></span>
+                        <button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Strip bad markers"><i></i></button>
+                      </li>
+                      <li class="ui-tg">
+                        <span class="ui-tg__text"><span class="ui-tg__label">Allow ungrounded text</span><span class="ui-tg__sub">Disabled when zero quotes</span></span>
+                        <button class="ui-switch" type="button" role="switch" aria-checked="false" aria-label="Allow ungrounded text"><i></i></button>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Checks every citation quote</h3>
+            <p>Drops fabricated quotes, removes orphaned bracket numbers and refuses when zero citations pass.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max: 380px; --ax: max(24px, 50% - 190px); --ay: 24px; --ay-sm: 16px" data-ui-still>
+                  <div class="ui ui-notify" data-ui="notify" role="img" aria-label="Recent deterministic verification outcomes">
+                    <ul class="ui-notify__list" data-notify-list>
+                      <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Verified quote · page 2<time>now</time></span><span class="ui-note__body">handbook.pdf matched verbatim</span></span></li>
+                      <li class="ui-note"><span class="ui-agent ui-note__av" aria-hidden="true"></span><span class="ui-note__text"><span class="ui-note__title">Dropped citation 2<time>2m</time></span><span class="ui-note__body">Quote absent from source chunk</span></span></li>
+                      <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 3.5v5"/><circle cx="8" cy="11.5" r="0.8"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Skipped LLM · score -11.3<time>5m</time></span><span class="ui-note__body">Below MIN_SCORE threshold</span></span></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="statement" aria-labelledby="statement-h">
+    <div class="wrap">
+      <div class="statement-moment" data-moment="liquid-type">
+        <h2 id="statement-h" class="mo-lt__type">No unverified citation leaves the API</h2>
+      </div>
+      <div class="grid">
+        <div class="span-5">
+          <ul class="rows">
+            <li><span class="rows__name">Chunk size</span><span class="rows__value">1,000&nbsp;chars</span></li>
+            <li><span class="rows__name">Chunk overlap</span><span class="rows__value">150&nbsp;chars</span></li>
+            <li><span class="rows__name">Hybrid prefetch</span><span class="rows__value">30 dense + 30 BM25</span></li>
+            <li><span class="rows__name">Rerank cutoff</span><span class="rows__value">MIN_SCORE 0.0</span></li>
+            <li><span class="rows__name">Fuzzy quote match</span><span class="rows__value">0.9 SequenceMatcher</span></li>
+          </ul>
+        </div>
+        <div class="span-6 start-7 statement-code">
+          <div class="ui ui-panel ui-code" data-ui="code" data-ui-still role="img" aria-label="Verified JSON payload returned by POST /query">
+            <div class="ui-code__tabs">
+              <span class="ui-code__tab is-on"><i class="ui-code__lang">JSON</i>response.json</span>
+              <span class="ui-spacer"></span>
+              <span class="ui-chip ui-chip--plain ui-code__chip" data-code-chip>verified: true</span>
+            </div>
+            <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="1">{</span>
+<span class="ui-code__ln" data-n="2">  <span class="k">"answer"</span>: <span class="f">"Up to 75 USD per day."</span>,</span>
+<span class="ui-code__ln" data-n="3">  <span class="k">"citations"</span>: [{</span>
+<span class="ui-code__ln is-mark" data-n="4">    <span class="k">"id"</span>: <span class="n">1</span>, <span class="k">"page"</span>: <span class="n">2</span>,</span>
+<span class="ui-code__ln" data-n="5">    <span class="k">"source"</span>: <span class="f">"handbook.pdf"</span>,</span>
+<span class="ui-code__ln" data-n="6">    <span class="k">"quote"</span>: <span class="f">"75 USD per day"</span></span>
+<span class="ui-code__ln" data-n="7">  }],</span>
+<span class="ui-code__ln" data-n="8">  <span class="k">"verified"</span>: <span class="n">true</span></span>
+<span class="ui-code__ln" data-n="9">}</span></code></pre>
+            <div class="ui-code__hint" data-code-hint><span class="ui-dot"></span><span data-code-text>Quote matched verbatim on page 2.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section bg-dots" id="faq" style="--hm: 2" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <h2 id="faq-h">Questions about Velltrace</h2>
+          <p class="t-lead">How Velltrace indexes files, verifies citations and refuses off-topic searches.</p>
+          <p><a class="link" href="#statement">Read verification rules</a></p>
+          <div class="panel faq-diagram-panel" data-visual="stack">
+            <div class="dg" data-dg-still data-diagram><script type="application/json">{
+              "layout": "hub",
+              "ground": "none",
+              "motion": { "pulse": "none" },
+              "alt": "Velltrace connects PDF files, Python, FastAPI, Docker and Qdrant in one local stack.",
+              "center": { "label": "Velltrace", "icon": "ui:search" },
+              "spokes": [
+                { "label": "PDF", "icon": "pdf" },
+                { "label": "Python", "icon": "python" },
+                { "label": "FastAPI", "icon": "fastapi" },
+                { "label": "Docker", "icon": "docker" },
+                { "label": "Qdrant", "icon": "ui:database" }
+              ]
+            }</script></div>
+          </div>
+        </div>
+        <div class="span-6 start-7">
+          <div class="faq">
+            <div class="faq__item">
+              <h3>Which document formats can teams upload?</h3>
+              <p>PDF, Markdown and plain text files up to 20&nbsp;MB each. PDFs keep 1-based page numbers for citations.</p>
+            </div>
+            <div class="faq__item">
+              <h3>What happens when a file is uploaded twice?</h3>
+              <p>Velltrace deletes old points for that filename in Qdrant and upserts deterministic UUID5 chunk IDs.</p>
+            </div>
+            <div class="faq__item">
+              <h3>How does citation quote verification work?</h3>
+              <p>Each quote is normalized for case, whitespace and punctuation, then matched as a substring or at 0.9 SequenceMatcher.</p>
+            </div>
+            <div class="faq__item">
+              <h3>What happens on an off-topic question?</h3>
+              <p>When top cross-encoder relevance sits below MIN_SCORE, Velltrace skips the language model and returns a refusal.</p>
+            </div>
+            <div class="faq__item">
+              <h3>Where do embeddings and Qdrant vectors run?</h3>
+              <p>All three FastEmbed ONNX models run locally on CPU and vectors persist in your Qdrant Docker volume.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div>
+          <h2 id="close-h">Search your internal documents</h2>
+          <p class="t-lead">Upload PDF, Markdown or TXT files and verify every quote against its source page.</p>
+        </div>
+        <a class="btn btn--primary" href="#workspace">Find answers<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">Velltrace</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>Velltrace</a>
+          <p class="footer__lede">Document Q&amp;A with hybrid search and quote verification.</p>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Workspace</h3>
+          <ul>
+            <li><a href="#workspace">Upload files</a></li>
+            <li><a href="#workspace">Search docs</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Pipeline</h3>
+          <ul>
+            <li><a href="#pipeline">PDF chunks</a></li>
+            <li><a href="#pipeline">BM25 fusion</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Rules</h3>
+          <ul>
+            <li><a href="#statement">Quote checks</a></li>
+            <li><a href="#checks">Rerank gate</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h3>Questions</h3>
+          <ul>
+            <li><a href="#faq">File limits</a></li>
+            <li><a href="#faq">Local vectors</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Velltrace</span>
+        <div class="socials"></div>
+        <span class="credits">Product names and logos are trademarks of their owners.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+<script src="app.js" defer></script>
+</body>
+</html>
